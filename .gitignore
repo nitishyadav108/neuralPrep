@@ -1,0 +1,37 @@
+.local/
+.cache/
+.tmp/
+**/node_modules/
+**/target/
+**/dist/
+**/coverage/
+**/.vite/
+**/test-results/
+**/playwright-report/
+*.log
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.DS_Store
+.idea/
+*.iml
+
+# Personal workspace notes and walkthrough
+/AGENTS.md
+/IMPLEMENTATION_CHECKLIST.md
+/docs/NeuralPrep-Study-Planner-Walkthrough.pdf
+
+# Private configuration and local database copies
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+*.cnf
+*.password
+*.sqlite*
+*.db
+*.db-*
+*.sql.gz
+/provision.sql

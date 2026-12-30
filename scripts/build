@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+. "$(dirname "$0")/environment.sh"
+cd "$ROOT"
+case "${1:-}" in
+  -o) export npm_config_offline=true ;;
+  '') ;;
+  *) echo 'Use ./scripts/build or ./scripts/build -o' >&2; exit 2 ;;
+esac
+./scripts/npm test
+./scripts/npm run build
+./scripts/npm --backend test

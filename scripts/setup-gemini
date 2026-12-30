@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+. "$(dirname "$0")/environment.sh"
+cd "$ROOT"
+check_neuralprep_node
+if [ "$#" -eq 1 ] && [ "$1" = --self-test ]; then
+  exec /usr/local/bin/node --test backend/test/gemini.test.js
+fi
+exec /usr/local/bin/node backend/setup-gemini.js "$@"

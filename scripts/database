@@ -1,0 +1,64 @@
+#!/bin/sh
+# This process uses only the existing MySQL binaries. No service manager or global client configuration.
+set -eu
+. "$(dirname "$0")/environment.sh"
+cd "$ROOT"
+base=/opt/homebrew/opt/mysql
+db="$ROOT/.local/mysql"
+sock="$db/mysql.sock"
+export MYSQL_TEST_LOGIN_FILE="$db/unused-login" MYSQL_HISTFILE="$db/history"
+unset MYSQL_PWD MYSQL_HOST MYSQL_TCP_PORT MYSQL_UNIX_PORT
+mkdir -p "$db" "$db/config"
+[ ! -L "$db" ] && [ ! -L "$db/data" ] || { echo 'Refusing linked database directory' >&2; exit 1; }
+server() {
+  "$base/bin/mysqld" --no-defaults --basedir="$base" --datadir="$db/data" --tmpdir="$TMPDIR" \
+    --socket="$sock" --pid-file="$db/server.pid" --log-error="$db/mysql.log" \
+    --mysqlx=OFF --skip-log-bin --secure-file-priv=NULL --skip-name-resolve \
+    --bind-address=127.0.0.1 --port=33307 --innodb-buffer-pool-size=64M --max-connections=24 "$@"
+}
+client() {
+  "$base/bin/mysql" --defaults-file="$db/admin.cnf" --protocol=SOCKET --socket="$sock" -N -B "$@"
+}
+check() {
+  [ -S "$sock" ] && [ -f "$db/admin.cnf" ] && [ "$(client -e 'SELECT @@datadir' 2>/dev/null)" = "$db/data/" ]
+}
+case "${1:-start}" in
+  status) check && client -e "SELECT VERSION(), schema_name FROM information_schema.schemata WHERE schema_name='neuralprep'" || { echo 'Project database is offline'; exit 1; }; exit 0 ;;
+  stop) check || { echo 'Project database is offline or unrecognized'; exit 1; }; client -e SHUTDOWN; exit 0 ;;
+  start) ;;
+  *) echo 'Use scripts/database start, status or stop' >&2; exit 2 ;;
+esac
+if check; then echo 'NeuralPrep database is already running'; exit 0; fi
+if [ ! -e "$db/admin.cnf" ] && [ ! -e "$db/provisioned" ] && { [ ! -e "$db/data" ] || [ -z "$(ls -A "$db/data")" ]; }; then
+  mkdir -p "$db/data"
+  # Initialize only a newly created private directory. No listener exists during initialization.
+  server --initialize-insecure
+  /usr/local/bin/node --input-type=module - "$db" <<'JS'
+import { randomBytes } from 'node:crypto'
+import { writeFileSync } from 'node:fs'
+const dir = process.argv[2]
+const write = (name, data) => writeFileSync(dir+'/'+name, data, {mode:0o600,flag:'wx'})
+const secret = () => randomBytes(32).toString('hex')
+const admin = secret(), app = secret()
+write('admin.cnf','[client]\nuser=root\npassword='+admin+'\n')
+write('config/spring.datasource.password', app)
+write('provision.sql', [
+  "ALTER USER 'root'@'localhost' IDENTIFIED BY '"+admin+"';",
+  "CREATE DATABASE neuralprep CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;",
+  "CREATE USER 'neuralprep'@'127.0.0.1' IDENTIFIED BY '"+app+"';",
+  "GRANT SELECT, INSERT, UPDATE, CREATE ON neuralprep.* TO 'neuralprep'@'127.0.0.1';"
+].join('\n')+'\n')
+JS
+  server --daemonize --skip-networking --init-file="$db/provision.sql"
+  check && [ "$(client -e "SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name='neuralprep'")" = 1 ] || { echo 'Provisioning incomplete. Do not reset this directory.' >&2; exit 1; }
+  # Only this first-time initialization creates tables. Never alter a provisioned database.
+  client neuralprep < "$ROOT/backend/schema.sql"
+  client -e SHUTDOWN
+  for n in 1 2 3 4 5 6 7 8 9 10; do [ -f "$db/server.pid" ] || break; sleep 1; done
+  : > "$db/provision.sql"
+  touch "$db/provisioned"
+fi
+[ -f "$db/provisioned" ] && [ -d "$db/data/mysql" ] || { echo 'Unexpected database state. Refusing to reinitialize.' >&2; exit 1; }
+server --daemonize
+check || { echo 'Project server did not respond' >&2; exit 1; }
+echo 'NeuralPrep MySQL is running on 127.0.0.1:33307'

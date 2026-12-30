@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+. "$(dirname "$0")/environment.sh"
+cd "$ROOT"
+check_neuralprep_node
+if /usr/sbin/lsof -nP -t -iTCP:8080 -sTCP:LISTEN >/dev/null; then
+  ./scripts/restart --check
+  echo 'Open http://127.0.0.1:8080 or use ./scripts/restart to reload the app.'
+  exit 0
+fi
+./scripts/database start
+exec /usr/local/bin/node backend/server.js

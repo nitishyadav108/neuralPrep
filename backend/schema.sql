@@ -1,0 +1,22 @@
+CREATE TABLE IF NOT EXISTS learner (
+    id SMALLINT PRIMARY KEY,
+    started_on DATE NOT NULL
+);
+CREATE TABLE IF NOT EXISTS study_entry (
+    id VARCHAR(96) PRIMARY KEY,
+    kind VARCHAR(24) NOT NULL,
+    study_day DATE NOT NULL,
+    title VARCHAR(160) NOT NULL,
+    track VARCHAR(48) NOT NULL,
+    detail VARCHAR(4000) NOT NULL,
+    minutes INTEGER NOT NULL,
+    status VARCHAR(32) NOT NULL,
+    revision INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS tutor_turn (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    exercise VARCHAR(16) NOT NULL,
+    question VARCHAR(1600) NOT NULL,
+    reply TEXT NOT NULL,
+    created_at BIGINT NOT NULL
+);

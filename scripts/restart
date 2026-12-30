@@ -1,0 +1,46 @@
+#!/bin/sh
+# Restart only the NeuralPrep app from this workspace. Leave MySQL up.
+set -eu
+. "$(dirname "$0")/environment.sh"
+cd "$ROOT"
+check_neuralprep_node
+case "${1:-}" in
+  ''|--check) ;;
+  *) echo 'Use ./scripts/restart or ./scripts/restart --check' >&2; exit 2 ;;
+esac
+[ -s backend/server.js ] && [ -x /usr/local/bin/node ] || {
+  echo 'The Node.js app or runtime is missing. No process stopped.' >&2
+  exit 1
+}
+listener() {
+  /usr/sbin/lsof -nP -t -iTCP:8080 -sTCP:LISTEN || true
+}
+refuse() {
+  echo 'Cannot confirm this is the NeuralPrep app on port 8080. No process stopped.' >&2
+  exit 1
+}
+pid=$(listener)
+if [ -n "$pid" ]; then
+  case "$pid" in *[!0-9]*|0|1) refuse ;; esac
+  /usr/sbin/lsof -nP -a -p "$pid" -d cwd -Fn | grep -Fxq "n$ROOT" || refuse
+  /bin/ps -p "$pid" -o command= | grep -Fxq '/usr/local/bin/node backend/server.js' || refuse
+  [ "$(listener)" = "$pid" ] || refuse
+  echo 'Found this workspace’s NeuralPrep app on port 8080.'
+else
+  echo 'No app listening on port 8080.'
+fi
+[ "${1:-}" != --check ] || exit 0
+if [ -n "$pid" ]; then
+  /usr/local/bin/node backend/server.js --check
+  [ "$(listener)" = "$pid" ] || refuse
+  kill -TERM "$pid"
+  for second in 1 2 3 4 5 6 7 8 9 10; do
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 1
+  done
+  if kill -0 "$pid" 2>/dev/null || [ -n "$(listener)" ]; then
+    echo 'Shutdown still pending or port 8080 is busy. No second app started.' >&2
+    exit 1
+  fi
+fi
+exec ./scripts/start

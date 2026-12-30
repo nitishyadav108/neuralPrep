@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+. "$(dirname "$0")/environment.sh"
+check_neuralprep_node
+if [ "${1:-}" = "--backend" ]; then
+  shift
+  cd "$ROOT/backend"
+else
+  cd "$ROOT/frontend"
+fi
+exec /usr/local/bin/node /usr/local/bin/npm "$@"
