@@ -6,7 +6,7 @@
   <a href="#desktop">Desktop</a> ·
   <a href="#mobile">Mobile</a> ·
   <a href="#tech-stack">Tech stack</a> ·
-  <a href="docs/GUIDE.md#run-this-workspace">Setup</a>
+  <a href="#how-to-run-neuralprep">How to run</a>
 </p>
 
 [![NeuralPrep dashboard with today’s plan, weekly study time, a 13-week activity chart and upcoming reviews](docs/screenshots/dashboard.png)](docs/screenshots/dashboard.png)
@@ -69,3 +69,36 @@
 NeuralPrep runs locally for one learner. Study records stay in MySQL. The tutor uses Gemini only after you opt in for an exercise.
 
 [Setup and usage](docs/GUIDE.md) · [API and architecture](backend/README.md) · [Test commands](docs/GUIDE.md#commands-and-tests)
+
+## How to run NeuralPrep
+
+The scripts target **macOS on Apple silicon** with Node.js 24.19.0 and npm 11.17.0 in `/usr/local/bin`, plus Homebrew MySQL 9 in `/opt/homebrew/opt/mysql`. You can practice offline without a Gemini key.
+
+### First run
+
+Clone the repository with a GitHub account that has access. If you already have a copy, open its project folder in Terminal and skip this step.
+
+```sh
+git clone https://github.com/nitishyadav108/neuralPrep.git
+cd neuralPrep
+```
+
+Install the frontend and backend packages, run the tests, and build the app.
+
+```sh
+./scripts/npm ci --ignore-scripts --no-audit
+./scripts/npm --backend ci --ignore-scripts --no-audit
+./scripts/build -o
+```
+
+### Start the app
+
+Run this command from the project folder on the first run and each time you come back.
+
+```sh
+./scripts/start
+```
+
+Open **[http://127.0.0.1:8080](http://127.0.0.1:8080)** in your browser. The script starts the private MySQL database on port 33307 and serves the dashboard and API together.
+
+Press **Ctrl+C** in Terminal to stop the app. To stop the project database too, run `./scripts/database stop` afterward.
